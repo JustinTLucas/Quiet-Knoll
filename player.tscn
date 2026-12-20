@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://dpvmblb3fa2dv"]
+
+[ext_resource type="Script" uid="uid://cyl773ywdl223" path="res://player.gd" id="1_onrkg"]
+[ext_resource type="PackedScene" uid="uid://bxycnkp4pjqqj" path="res://Evan_v8.glb" id="2_i3pqv"]
+
+[node name="Player" type="CharacterBody3D" unique_id=990765977]
+script = ExtResource("1_onrkg")
+
+[node name="Evan" parent="." unique_id=681389510 instance=ExtResource("2_i3pqv")]

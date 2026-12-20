@@ -1,0 +1,9 @@
+[gd_scene format=3 uid="uid://xc31l5sua8hi"]
+
+[ext_resource type="Script" uid="uid://djm6ik3nfgm4h" path="res://street.gd" id="1_j6lt3"]
+[ext_resource type="PackedScene" uid="uid://dpvmblb3fa2dv" path="res://player.tscn" id="2_or81d"]
+
+[node name="Street" type="Node3D" unique_id=1833825097]
+script = ExtResource("1_j6lt3")
+
+[node name="Player" parent="." unique_id=990765977 instance=ExtResource("2_or81d")]

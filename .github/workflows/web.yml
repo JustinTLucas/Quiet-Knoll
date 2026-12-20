@@ -1,0 +1,53 @@
+name: Quiet Knoll HTML5
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GODOT: '4.7.2'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install matching Godot editor and web templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT}-stable"
+          file="Godot_v${GODOT}-stable"
+          curl -fsSL --retry 3 "$base/${file}_linux.x86_64.zip" -o editor.zip
+          unzip -q editor.zip
+          install -m755 "${file}_linux.x86_64" "$RUNNER_TEMP/godot"
+          curl -fsSL --retry 3 "$base/${file}_export_templates.tpz" -o templates.zip
+          dest="$HOME/.local/share/godot/export_templates/${GODOT}.stable"
+          mkdir -p "$dest"
+          unzip -qj templates.zip 'templates/web*.zip' -d "$dest"
+      - name: Prepare a browser-only copy
+        run: |
+          set -euo pipefail
+          sed -i 's/"Mobile"/"GL Compatibility"/; s@renderer/rendering_method="mobile"@renderer/rendering_method="gl_compatibility"\nrenderer/rendering_method.mobile="gl_compatibility"@' project.godot
+          cp web_build/web_preset.txt export_presets.cfg
+          mkdir -p "$RUNNER_TEMP/site"
+          "$RUNNER_TEMP/godot" --headless --path . --import
+          "$RUNNER_TEMP/godot" --headless --path . --script res://web_build/bake_audio.gd
+          test -s web_audio.bin
+      - name: Export and check HTML5 files
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/site"
+          "$RUNNER_TEMP/godot" --headless --path . --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          if grep -E 'SCRIPT ERROR:|SHADER ERROR:|Parse Error:' "$RUNNER_TEMP/export.log"; then exit 1; fi
+          for ext in html js wasm pck; do test -s "$out/index.$ext"; done
+          cd "$out"
+          zip -q -r "$RUNNER_TEMP/Quiet-Knoll-HTML5.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quiet-Knoll-download
+          path: ${{ runner.temp }}/Quiet-Knoll-HTML5.zip
+          if-no-files-found: error
+          retention-days: 14
