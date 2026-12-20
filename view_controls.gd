@@ -19,6 +19,7 @@ var stick := Vector2.ZERO
 var move_id := -1
 var look_id := -1
 var touches := {}
+var ignore_mouse_until := 0
 var last_tap := -1000
 var last_point := Vector2.ZERO
 var recenter := false
@@ -147,7 +148,7 @@ func _pointer(id: int, point: Vector2, pressed: bool) -> void:
 		if locked() and point.distance_to(_attack_center()) < 44.0 * _size_factor():
 			_begin_attack(id)
 			return
-		touches[id] = {"origin":point, "drag":false, "time":Time.get_ticks_msec()}
+		touches[id] = {"origin":point, "last":point, "drag":false, "time":Time.get_ticks_msec()}
 		if point.x < get_viewport().get_visible_rect().size.x * 0.5:
 			if move_id == -1: move_id = id
 		elif look_id == -1: look_id = id
@@ -161,41 +162,53 @@ func _pointer(id: int, point: Vector2, pressed: bool) -> void:
 			stick = Vector2.ZERO
 		if look_id == id: look_id = -1
 
-func _drag(id: int, point: Vector2, relative: Vector2) -> void:
-	if not touches.has(id): return
+func _drag(id: int, point: Vector2) -> void:
+	if not touches.has(id) or not point.is_finite(): return
+	# Browser movement deltas can span different pointers. Never share a baseline.
+	var motion:Vector2 = point - touches[id].last
+	touches[id].last = point
 	var offset: Vector2 = point - touches[id].origin
 	if not touches[id].drag and offset.length() < DRAG_THRESHOLD * _size_factor(): return
 	touches[id].drag = true
 	if id == move_id:
 		stick = (offset / 160.0).limit_length()
 	elif id == look_id and not cinematic:
-		var shift := -relative * 0.005 / _size_factor()
+		last_tap = -1000
+		var scale_factor := _size_factor()
+		if motion.length() > 165.0 * scale_factor: return
+		var shift := (-motion * 0.005 / scale_factor).limit_length(.22)
 		manual_time = 1.45
 		recenter = false
 		if locked():
 			look_offset = (look_offset + shift).clamp(Vector2(-0.26,-0.2), Vector2(0.26,0.2))
 		else:
-			yaw += shift.x
+			yaw = wrapf(yaw + shift.x, -PI, PI)
 			pitch = clampf(pitch + shift.y, -0.88, 0.48)
 
 # Catch releases even if a thumb dragged onto an overlay button.
 func _input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION: return
-	if event is InputEventScreenTouch and not event.pressed and (touches.has(event.index) or attack_id==event.index):
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		# Some mobile browsers follow a touch with an unmarked synthetic mouse click.
+		ignore_mouse_until = Time.get_ticks_msec()+500
+	if event is InputEventScreenDrag:
+		_drag(event.index,event.position)
+	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		_drag(1000,event.position)
+	elif event is InputEventScreenTouch and not event.pressed and (touches.has(event.index) or attack_id==event.index):
+		if event.canceled:
+			if touches.has(event.index): touches[event.index].drag=true
+			if attack_id==event.index: actor.melee.cancel()
 		_pointer(event.index,event.position,false)
 	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and (touches.has(1000) or attack_id==1000):
 		_pointer(1000,event.position,false)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.device == InputEvent.DEVICE_ID_EMULATION: return
-	if event is InputEventScreenTouch:
-		_pointer(event.index, event.position, event.pressed)
-	elif event is InputEventScreenDrag:
-		_drag(event.index, event.position, event.relative)
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		_pointer(1000, event.position, event.pressed)
-	elif event is InputEventMouseMotion:
-		_drag(1000, event.position, event.relative)
+	if event is InputEventScreenTouch and event.pressed:
+		_pointer(event.index, event.position, true)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if Time.get_ticks_msec()>=ignore_mouse_until: _pointer(1000, event.position, true)
 	elif event is InputEventKey and not event.echo and locked():
 		if event.keycode==KEY_SPACE:
 			if event.pressed: _begin_attack(1001)
