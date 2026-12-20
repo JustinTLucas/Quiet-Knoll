@@ -9,7 +9,7 @@ export_filter="scenes"
 export_files=PackedStringArray("res://street.tscn")
 include_filter="web_audio.bin"
 exclude_filter=""
-export_path=""
+export_path="index.html"
 script_export_mode=2
 
 [preset.0.options]

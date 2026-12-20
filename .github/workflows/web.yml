@@ -27,10 +27,16 @@ jobs:
           dest="$HOME/.local/share/godot/export_templates/${GODOT}.stable"
           mkdir -p "$dest"
           unzip -qj templates.zip 'templates/web*.zip' -d "$dest"
+          "$RUNNER_TEMP/godot" --version
+          ls -lh "$dest"
+          for template in "$dest"/web*release*.zip; do unzip -tq "$template"; done
       - name: Prepare a browser-only copy
         run: |
           set -euo pipefail
           sed -i 's/"Mobile"/"GL Compatibility"/; s@renderer/rendering_method="mobile"@renderer/rendering_method="gl_compatibility"\nrenderer/rendering_method.mobile="gl_compatibility"@' project.godot
+          # Enable both compression families before importing any assets on Linux.
+          printf '\ntextures/vram_compression/import_s3tc_bptc=true\ntextures/vram_compression/import_etc2_astc=true\n' >> project.godot
+          grep -Fx 'renderer/rendering_method="gl_compatibility"' project.godot
           cp web_build/web_preset.txt export_presets.cfg
           mkdir -p "$RUNNER_TEMP/site"
           "$RUNNER_TEMP/godot" --headless --path . --import
@@ -40,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/site"
-          "$RUNNER_TEMP/godot" --headless --path . --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          "$RUNNER_TEMP/godot" --headless --verbose --path . --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'SCRIPT ERROR:|SHADER ERROR:|Parse Error:' "$RUNNER_TEMP/export.log"; then exit 1; fi
           for ext in html js wasm pck; do test -s "$out/index.$ext"; done
           cd "$out"
