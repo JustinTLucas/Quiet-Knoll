@@ -57,3 +57,26 @@ jobs:
           path: ${{ runner.temp }}/Quiet-Knoll-HTML5.zip
           if-no-files-found: error
           retention-days: 14
+      - name: Package the exported game for GitHub Pages
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: web
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: quiet-knoll-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish Quiet Knoll
+        id: publish
+        uses: actions/deploy-pages@v4
