@@ -47,9 +47,15 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/site"
-          "$RUNNER_TEMP/godot" --headless --verbose --path . --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
+          # Give Godot a versioned basename so its JS, WASM and PCK always travel together.
+          build="knoll-${GITHUB_SHA:0:12}-${GITHUB_RUN_ATTEMPT}"
+          test -s lake_road.gd
+          "$RUNNER_TEMP/godot" --headless --verbose --path . --export-release Web "$out/$build.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'SCRIPT ERROR:|SHADER ERROR:|Parse Error:' "$RUNNER_TEMP/export.log"; then exit 1; fi
-          for ext in html js wasm pck; do test -s "$out/index.$ext"; done
+          for ext in html js wasm pck; do test -s "$out/$build.$ext"; done
+          mv "$out/$build.html" "$out/index.html"
+          grep -Fq "$build.js" "$out/index.html"
+          grep -Fq "$build.pck" "$out/index.html"
           python3 - "$out" <<'PY'
           import pathlib, re, sys
           site = pathlib.Path(sys.argv[1])
