@@ -37,6 +37,7 @@ jobs:
           # Enable both compression families before importing any assets on Linux.
           printf '\ntextures/vram_compression/import_s3tc_bptc=true\ntextures/vram_compression/import_etc2_astc=true\n' >> project.godot
           grep -Fx 'renderer/rendering_method="gl_compatibility"' project.godot
+          sed -i 's|^run/main_scene=.*|run/main_scene="res://street.tscn"|' project.godot
           cp web_build/web_preset.txt export_presets.cfg
           mkdir -p "$RUNNER_TEMP/site"
           "$RUNNER_TEMP/godot" --headless --path . --import
@@ -49,6 +50,15 @@ jobs:
           "$RUNNER_TEMP/godot" --headless --verbose --path . --export-release Web "$out/index.html" 2>&1 | tee "$RUNNER_TEMP/export.log"
           if grep -E 'SCRIPT ERROR:|SHADER ERROR:|Parse Error:' "$RUNNER_TEMP/export.log"; then exit 1; fi
           for ext in html js wasm pck; do test -s "$out/index.$ext"; done
+          python3 - "$out" <<'PY'
+          import pathlib, re, sys
+          site = pathlib.Path(sys.argv[1])
+          index = site / 'index.html'
+          js = pathlib.Path('web_build/startup.js').read_text()
+          html, count = re.subn(r'<body\b[^>]*>', lambda m: m[0]+'<script>'+js+'</script>', index.read_text(), count=1)
+          assert count == 1
+          index.write_text(html)
+          PY
           cd "$out"
           zip -q -r "$RUNNER_TEMP/Quiet-Knoll-HTML5.zip" .
       - uses: actions/upload-artifact@v4
@@ -57,6 +67,24 @@ jobs:
           path: ${{ runner.temp }}/Quiet-Knoll-HTML5.zip
           if-no-files-found: error
           retention-days: 14
+      - name: Check browser startup and first rendered frame
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          cp web_build/check.cjs "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP"
+          npm install --no-save --ignore-scripts playwright-core@1.56.1 pngjs@7.0.0
+          export CHROME="$(command -v google-chrome)"
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory site &
+          trap 'kill $!' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8080/ -o /dev/null
+          node check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Browser-first-frame
+          path: ${{ runner.temp }}/first-frame.png
+          if-no-files-found: ignore
       - name: Package the exported game for GitHub Pages
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3

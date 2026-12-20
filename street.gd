@@ -1,6 +1,7 @@
 extends Node3D
 
 func _ready() -> void:
+	if OS.has_feature("web"): print("QK: Building Lake Road")
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -31,6 +32,7 @@ func _ready() -> void:
 	motel.name = "PineRest"
 	add_child(motel)
 	motel.station(&"map", Vector3(-38,0,-19.65),2.5)
+	if OS.has_feature("web"): print("QK: Preparing controls")
 	var kit := preload("res://field_kit.gd").new()
 	kit.name = "FieldKit"
 	kit.setup($Player, motel)
@@ -46,6 +48,12 @@ func _ready() -> void:
 	ambience.name = "Soundscape"
 	add_child(ambience)
 	$Player.melee.outdoor_pickups()
+	if OS.has_feature("web"):
+		print("QK: Drawing first frame")
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		if kit.bag.is_visible_in_tree() and display.lens.is_current() and get_viewport().get_camera_3d()!=null:
+			print("QK: Ready")
 
 func _spawn_dummy(pos: Vector3) -> void:
 	var dummy := preload("res://practice_target.gd").new()
