@@ -111,6 +111,7 @@ func can_finish() -> bool:
 
 func press() -> void:
 	if busy() or not actor.view.locked() or actor.vitals.hp==0: return
+	if actor.view.target.get_meta("down",false) and not can_finish(): return
 	target=actor.view.target
 	state="windup"
 	elapsed=0
@@ -174,6 +175,7 @@ func _physics_process(delta:float) -> void:
 	var before:=elapsed
 	elapsed+=delta
 	if state=="windup" and (not actor.view.locked() or actor.view.target!=target): cancel()
+	if state=="windup" and stomp: release()
 	if state=="swing":
 		if before<contact and elapsed>=contact: _contact()
 		if elapsed>=duration: cancel()
@@ -268,6 +270,8 @@ func animate(pose:SkeletonModifier3D) -> bool:
 	var carry:=Vector3(.93,-.25,.31) if two else Vector3(.04,-.84,.53)
 	var direction:=Vector3(.19 if two else -.13,.86,.48).lerp(carry,1-guard)
 	direction+=Vector3(-.5,.04,-1.15)*prep*swing+Vector3(-.18,-.84,.64)*strike+Vector3(.62,-.68,0)*finish
+	# Keep the plank on Evan's left during guard, clear of the target's face.
+	if equipped==&"plank": direction.x+=.36*guard*(1.0-maxf(prep,strike))
 	direction=direction.normalized()
 	if equipped==&"plank":
 		_plank_grip(pose,grip+Vector3(.075,.035,.042),direction)

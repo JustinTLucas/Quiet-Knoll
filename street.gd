@@ -48,16 +48,20 @@ func _ready() -> void:
 	ambience.name = "Soundscape"
 	add_child(ambience)
 	$Player.melee.outdoor_pickups()
-	var returned:=preload("res://returned_actor.gd").new()
-	returned.name="Returned"
-	returned.position=Vector3(-4.73,.08,-5.62)
-	add_child(returned)
+	kit.maintenance_key_taken.connect(_first_encounter,CONNECT_ONE_SHOT)
 	if OS.has_feature("web"):
 		print("QK: Drawing first frame")
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		if kit.bag.is_visible_in_tree() and display.lens.is_current() and get_viewport().get_camera_3d()!=null:
 			print("QK: Ready")
+
+func _first_encounter() -> void:
+	var returned:=preload("res://returned_actor.gd").new()
+	returned.name="Returned"
+	returned.position=Vector3(-4.73,.08,-5.62)
+	add_child(returned)
+	$Soundscape.hum_pause=2.4
 
 func _spawn_dummy(pos: Vector3) -> void:
 	var dummy := preload("res://practice_target.gd").new()

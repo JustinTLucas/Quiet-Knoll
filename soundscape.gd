@@ -29,6 +29,7 @@ var next_sound := 12.0
 var last_sound := -1
 var gust_time := 0.0
 var hum_level := -75.0
+var hum_pause:=0.0
 var motor_level := -75.0
 var wind_ready := false
 var build_thread := Thread.new()
@@ -74,7 +75,7 @@ func _render_bank() -> Dictionary:
 	var bank := {}
 	for surface in SURFACES:
 		for i in 3: bank[str(surface,i)] = _sample(surface,.32,gen)
-	for entry in [["wind",6.0],["draft",4.0],["buzz",1.0],["motor",3.0],["scrape",2.6],["bell",4.0],["knocks",2.0],["heart",.61],["breathing",2.34],["swish",.24],["thud",.26],["wood",.28],["clang",.48],["chop",.33]]:
+	for entry in [["wind",6.0],["draft",4.0],["buzz",1.0],["motor",3.0],["scrape",2.6],["bell",4.0],["knocks",2.0],["heart",.61],["breathing",2.34],["swish",.24],["thud",.26],["wood",.28],["clang",.48],["chop",.33],["drag",.55],["rattle",1.96],["gasp",.61],["groan",.83]]:
 		bank[entry[0]] = _sample(entry[0],entry[1],gen)
 	return bank
 
@@ -117,6 +118,19 @@ func _sample(kind: StringName, seconds: float, gen: RandomNumberGenerator) -> Pa
 				a = sin(PI*t/seconds)*grit*(.37*mid+.23*sin(phase*(321-26*t)+.66*sin(phase*8))+.1*sin(phase*(503-39*t)))
 			&"bell":
 				a = exp(-t*1.15)*(.5*sin(phase*174)+.29*sin(phase*176.1)+.18*sin(phase*420.8)+.074*sin(phase*549)*exp(-2*t))
+			&"drag":
+				var scuff:=maxf(0.0,t-.11)
+				a=exp(-t*23)*(.55*sin(phase*79)+mid)+scuff*exp(-scuff*8)*5*(air+sin(phase*(248+t*95))*.18)
+				if white>.99: gravel=.32
+				gravel*=.955
+				a+=gravel*sin(phase*410)*exp(-t*4)
+			&"rattle",&"gasp",&"groan":
+				var f:=t/seconds
+				var rise:=kind==&"gasp"
+				var pitch:=113.0+61.0*f if rise else (121.0-32.0*f if kind==&"groan" else 77.0)
+				var rasp:=sin(phase*pitch+1.9*sin(phase*6)+low*1.2)
+				var choke:=.66+.22*sin(phase*14)+.12*sin(phase*31)
+				a=sin(PI*f)*choke*(mid+.16*air+(.23 if rise else .4)*rasp+.085*sin(phase*351+rasp*2))
 			&"swish": a=pow(sin(t/seconds*PI),3)*(mid-low+.14*(air-mid))
 			&"thud",&"wood",&"clang",&"chop":
 				a=exp(-24*t)*(.55*sin(phase*(114-139*t))+mid)+exp(-76*t)*white
@@ -266,7 +280,8 @@ func _physics_process(delta: float) -> void:
 	wind.volume_db=lerpf(wind.volume_db,(-39.0 if kit.inside else -22.0)+sin(gust_time*.41)*2.4,mix_rate)
 	draft.volume_db=lerpf(draft.volume_db,(-46.0 if kit.inside else -30.0)+sin(gust_time*.7)*3.5,mix_rate)
 	draft.pitch_scale=.85+sin(gust_time*.32)*.08
-	buzz.volume_db=lerpf(buzz.volume_db,hum_level,mix_rate)
+	hum_pause=maxf(0,hum_pause-delta)
+	buzz.volume_db=lerpf(buzz.volume_db,-75.0 if hum_pause>0 else hum_level,mix_rate)
 	motor.volume_db=lerpf(motor.volume_db,motor_level,mix_rate)
 	if kit.transitioning:
 		distant.stop()

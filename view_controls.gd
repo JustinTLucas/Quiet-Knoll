@@ -250,9 +250,9 @@ func _physics_process(delta: float) -> void:
 		if blocked_time > 0.45 or actor.global_position.distance_to(target.global_position) > MAX_RANGE:
 			_select(null)
 	focus = lerpf(focus, float(locked()), blend)
-	var height := lerpf(1.75, 1.55, focus)
-	var shoulder := lerpf(0.25, 0.55, focus)
-	var length := lerpf(3.6, 2.1, focus)
+	var height := lerpf(1.75, 1.71, focus)
+	var shoulder := lerpf(0.25, 0.89, focus)
+	var length := lerpf(3.6, 2.49, focus)
 	# Visual offsets only: never change the player's chosen yaw or steering.
 	var attention := 0.0
 	if interest.is_finite() and not locked() and not recenter and manual_time <= 0.0 and look_id == -1:
@@ -292,12 +292,14 @@ func _physics_process(delta: float) -> void:
 			aim_offset.x = clampf(atan2(-local.x,-local.z)*.32,-.13,.13)
 			aim_offset.y = clampf((item_pitch-pitch)*.4-.025,-.10,.06)
 	bias = bias.lerp(aim_offset*attention,attention_blend)
-	var shoulder_yaw := focus * atan2(shoulder, length + (actor.global_position.distance_to(target.global_position) if locked() else 3.0))
+	# Frame slightly between combatants so the raised weapon doesn't obscure the windup.
+	var shoulder_yaw := focus * atan2(shoulder, length + (actor.global_position.distance_to(target.global_position)*.69 if locked() else 3.0))
 	camera.rotation = Vector3(pitch + bias.y, yaw + shoulder_yaw + bias.x, 0)
 	camera.fov = lerpf(58,50,focus)
 	hud.queue_redraw()
 
 func _draw_controls() -> void:
+	if not is_inside_tree(): return
 	var s := _size_factor()
 	var ink := Color(0.98,0.94,0.8,0.9)
 	if move_id != -1 and touches[move_id].drag:
@@ -310,7 +312,8 @@ func _draw_controls() -> void:
 	hud.draw_circle(center, 41*s, Color(0.05,0.04,0.04,0.58))
 	var combat:Node=actor.melee
 	var progress:=1.0
-	var label:="Stomp" if combat.can_finish() else "Attack"
+	var label:="Attack"
+	if target.get_meta("down",false): label="Stomp" if combat.can_finish() else "Closer"
 	if combat.state=="windup" and not combat.stomp:
 		progress=minf(1.0,combat.elapsed/combat.HOLD)
 		if progress>=1: label="Heavy"; ink=Color("f7b86b")

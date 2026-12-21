@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+signal maintenance_key_taken
+
 const Melee = preload("res://melee.gd")
 var weapon_near:=&""
 const Medicine = preload("res://medicine.gd")
@@ -274,7 +276,9 @@ func _use() -> void:
 			elif active == &"map":
 				get_parent().get_node("LakeRoad").map_pickup.hide()
 				motel.stations.erase(active)
-			elif active == &"key": motel.key.hide()
+			elif active == &"key":
+				motel.key.hide()
+				maintenance_key_taken.emit()
 			_show_item(active,false)
 		_:
 			if Sites.SITES.has(active): _cross(true,active)
