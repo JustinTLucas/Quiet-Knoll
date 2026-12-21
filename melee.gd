@@ -1,5 +1,7 @@
 extends Node3D
 
+signal impact_noise(point:Vector3,radius:float)
+
 # Label, damage, reach to target centre, contact time, recovery, stagger, grip count, audio.
 const DATA := {
 	&"fists":["Fists",8,1.04,.15,.26,8,1,"thud"],
@@ -157,6 +159,7 @@ func _contact() -> void:
 	var force:=float(data[5])*(1.9 if heavy else 1.0)
 	if target.has_method("receive_melee") and target.receive_melee(damage,force,stomp,actor.global_position):
 		landed=true
+		impact_noise.emit(actor.global_position,18.0 if heavy else 13.0)
 		actor.view.release_invalid_target()
 		_play("thud" if stomp else data[7],-8 if heavy or stomp else -12)
 

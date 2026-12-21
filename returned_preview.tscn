@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://du57shpj12v17"]
+
+[ext_resource type="Script" uid="uid://bugcd84rb0hk8" path="res://returned_preview.gd" id="1_agdq6"]
+
+[node name="ReturnedPreview" type="Node3D" unique_id=2082963738]
+script = ExtResource("1_agdq6")

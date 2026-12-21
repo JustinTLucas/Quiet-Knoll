@@ -44,7 +44,7 @@ func _apply_geometry(world: Node) -> void:
 		var part := node as MeshInstance3D
 		if not part.mesh or part.mesh.get_surface_count() != 1: continue
 		var base := part.get_active_material(0) as StandardMaterial3D
-		if not base or base.emission_enabled or base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: continue
+		if not base or base.vertex_color_use_as_albedo or base.emission_enabled or base.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED: continue
 		var retro := ShaderMaterial.new()
 		retro.shader = preload("res://retro_geometry.gdshader")
 		retro.set_shader_parameter("tint",base.albedo_color)

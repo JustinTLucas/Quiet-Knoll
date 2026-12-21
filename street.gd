@@ -48,6 +48,10 @@ func _ready() -> void:
 	ambience.name = "Soundscape"
 	add_child(ambience)
 	$Player.melee.outdoor_pickups()
+	var returned:=preload("res://returned_actor.gd").new()
+	returned.name="Returned"
+	returned.position=Vector3(-4.73,.08,-5.62)
+	add_child(returned)
 	if OS.has_feature("web"):
 		print("QK: Drawing first frame")
 		await RenderingServer.frame_post_draw

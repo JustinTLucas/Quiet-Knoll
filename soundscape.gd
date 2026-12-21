@@ -1,5 +1,7 @@
 extends Node
 
+signal footfall(point:Vector3,radius:float)
+
 # Render short original mono samples once, not from the real-time audio callback.
 const RATE := 16000
 const SURFACES := [&"pavement", &"grit", &"boards", &"tile", &"rug"]
@@ -198,6 +200,7 @@ func _steps() -> void:
 	var half := int(anim.current_animation_position*2.0/maxf(.001,anim.current_animation_length))%2
 	if half==last_contact: return
 	last_contact=half
+	footfall.emit(player.global_position,10.5 if running else 3.25)
 	var surface := _surface()
 	last_variant=(last_variant+rng.randi_range(1,2))%3
 	var foot := feet[foot_index]

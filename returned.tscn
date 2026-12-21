@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://hcelga4n2pyf"]
+
+[ext_resource type="Script" uid="uid://cm26ahjdb6vmv" path="res://returned_motion.gd" id="1_iy1x6"]
+
+[node name="TheReturned" type="Skeleton3D" unique_id=293611490]
+script = ExtResource("1_iy1x6")

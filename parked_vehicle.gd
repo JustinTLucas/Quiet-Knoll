@@ -25,6 +25,8 @@ static func build(lot:Node3D,x:float,z:float,tint:String) -> void:
 	var back := -2.1 if van else (-.52 if pickup else -1.44)
 	var sill := .925 if not van else 1.11
 	var center := (front+back)*.5
+	# Keep the cabin inside the chassis footprint, but block sight through the roofline.
+	lot._solid(p+Vector3(0,(high+.86)*.5,center),Vector3(1.68,high-.86,front-back-.37))
 	lot.box(p+Vector3(0,(high+sill)*.5,center),Vector3(1.68,high-sill,front-back-.37),GLASS)
 	lot.box(p+Vector3(0,high,center),Vector3(1.78,.13,front-back-.29),tint,5)
 	lot.box(p+Vector3(0,(sill+.82)*.5,0),Vector3(1.85,sill-.82,4.12),tint,5)
