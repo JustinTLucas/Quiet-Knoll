@@ -89,6 +89,7 @@ func _visible_enemy(enemy: Node3D) -> bool:
 func _select(enemy: Node3D) -> void:
 	if actor.melee.state=="windup": actor.melee.cancel()
 	attack_id=-1
+	actor.melee.end_block()
 	target = enemy if targetable(enemy) else null
 	blocked_time = 0.0
 	look_offset = Vector2.ZERO
@@ -124,7 +125,7 @@ func _tap(point: Vector2) -> void:
 		last_tap = now
 		last_point = point
 
-func _dodge_center() -> Vector2:
+func _block_center() -> Vector2:
 	return _attack_center()-Vector2(0,102)*_size_factor()
 
 func _begin_attack(id:int) -> void:
@@ -132,18 +133,17 @@ func _begin_attack(id:int) -> void:
 	actor.melee.press()
 	if actor.melee.state=="windup": attack_id=id
 
-func _evade() -> void:
-	var axis:=stick if move_id!=-1 else Input.get_vector("ui_left","ui_right","ui_up","ui_down")
-	actor.melee.evade(axis)
-
 func _pointer(id: int, point: Vector2, pressed: bool) -> void:
+	if not pressed and id==actor.melee.block_id:
+		actor.melee.end_block()
+		return
 	if not pressed and id==attack_id:
 		attack_id=-1
 		actor.melee.release()
 		return
 	if pressed:
-		if locked() and point.distance_to(_dodge_center()) < 41.0*_size_factor():
-			_evade()
+		if locked() and actor.melee.equipped!=&"fists" and point.distance_to(_block_center()) < 41.0*_size_factor():
+			actor.melee.begin_block(id)
 			return
 		if locked() and point.distance_to(_attack_center()) < 44.0 * _size_factor():
 			_begin_attack(id)
@@ -195,12 +195,12 @@ func _input(event: InputEvent) -> void:
 		_drag(event.index,event.position)
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 		_drag(1000,event.position)
-	elif event is InputEventScreenTouch and not event.pressed and (touches.has(event.index) or attack_id==event.index):
+	elif event is InputEventScreenTouch and not event.pressed and (touches.has(event.index) or attack_id==event.index or actor.melee.block_id==event.index):
 		if event.canceled:
 			if touches.has(event.index): touches[event.index].drag=true
 			if attack_id==event.index: actor.melee.cancel()
 		_pointer(event.index,event.position,false)
-	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and (touches.has(1000) or attack_id==1000):
+	elif event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT and (touches.has(1000) or attack_id==1000 or actor.melee.block_id==1000):
 		_pointer(1000,event.position,false)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -213,9 +213,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode==KEY_SPACE:
 			if event.pressed: _begin_attack(1001)
 			else: _pointer(1001,Vector2.ZERO,false)
-		elif event.keycode==KEY_Q and event.pressed: _evade()
+		elif event.keycode==KEY_Q:
+			if event.pressed: actor.melee.begin_block(1002)
+			else: _pointer(1002,Vector2.ZERO,false)
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and is_instance_valid(actor): actor.melee.end_block()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		reset_controls()
 
@@ -320,10 +323,12 @@ func _draw_controls() -> void:
 	elif combat.state=="swing": progress=clampf(combat.elapsed/combat.duration,0,1)
 	hud.draw_arc(center,39*s,-PI/2,TAU*progress-PI/2,64,ink,2*s,true)
 	hud.draw_string(ThemeDB.fallback_font,center+Vector2(-40,5)*s,label,HORIZONTAL_ALIGNMENT_CENTER,80*s,roundi(16*s),ink)
-	var evade:=_dodge_center()
-	hud.draw_circle(evade,35*s,Color(.05,.04,.04,.58))
-	hud.draw_arc(evade,33*s,-PI/2,TAU*(1-combat.recovery/.83)-PI/2,64,ink,1.5*s,true)
-	hud.draw_string(ThemeDB.fallback_font,evade+Vector2(-35,5)*s,"Dodge",HORIZONTAL_ALIGNMENT_CENTER,70*s,roundi(15*s),ink)
+	if combat.equipped!=&"fists":
+		var button:=_block_center()
+		var glow:=Color("ffd58c") if combat.block_flash>0 else Color("efe6ce")
+		hud.draw_circle(button,35*s,Color(.31,.27,.2,.85) if combat.block_id!=-1 else Color(.05,.04,.04,.58))
+		hud.draw_arc(button,33*s,0,TAU,64,glow,(4.0 if combat.block_flash>0 else 1.5)*s,true)
+		hud.draw_string(ThemeDB.fallback_font,button+Vector2(-35,5)*s,"Perfect" if combat.block_flash>0 else "Block",HORIZONTAL_ALIGNMENT_CENTER,70*s,roundi(15*s),glow)
 	if camera.is_position_behind(_aim(target)): return
 	var marker := camera.unproject_position(_aim(target))
 	for i in 4:

@@ -106,9 +106,6 @@ func _physics_process(delta: float) -> void:
 		running = axis.length() > 0.9
 	var focused := view.locked()
 	var direction := view.movement(axis)
-	if melee.dodge_time>0:
-		direction=melee.step
-		running=true
 	var facing := view.target.global_position - global_position if focused else direction
 	var error := 0.0
 	if facing.length_squared() > 0.001:
@@ -123,7 +120,6 @@ func _physics_process(delta: float) -> void:
 	if clip == &"Movement/Run":
 		# Keep a quick stride even at the lower indoor travel speed.
 		animator.speed_scale *= 1.08 if indoors else 1.44
-	if melee.dodge_time>0: speed=4.85
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 	if not is_on_floor():

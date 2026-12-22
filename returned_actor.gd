@@ -109,11 +109,13 @@ func _strike(move:StringName) -> void:
 	_cue(feet,"swish",-13,.72 if heavy else .92)
 	if diff.length()>(1.48 if heavy else 1.55): return
 	if attack_axis.dot(diff.normalized())<(.76 if heavy else .42): return
-	if actor.melee.dodge_time>0 or not _clear(actor.global_position+Vector3.UP*1.04): return
+	if not _clear(actor.global_position+Vector3.UP*1.04): return
+	var damage:int=actor.melee.guard_damage(LUNGE_DAMAGE if heavy else SWIPE_DAMAGE,global_position)
+	if damage==0: return
 	if actor.melee.state=="windup":
 		actor.melee.cancel()
 		actor.view.attack_id=-1
-	actor.take_damage(LUNGE_DAMAGE if heavy else SWIPE_DAMAGE,global_position)
+	actor.take_damage(damage,global_position)
 	_cue(feet,"thud",-8,.78)
 
 func receive_melee(damage:int,force:float,stomp:bool,source:Vector3) -> bool:

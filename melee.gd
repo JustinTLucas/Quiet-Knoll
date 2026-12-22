@@ -25,9 +25,13 @@ var heavy:=false
 var stomp:=false
 var landed:=false
 var guard:=0.0
-var step:=Vector3.ZERO
-var dodge_time:=0.0
-var recovery:=0.0
+const PERFECT_WINDOW:=.20
+const GUARD_DAMAGE:=.40
+var block_id:=-1
+var perfect_left:=0.0
+var rearm:=0.0
+var block_pose:=0.0
+var block_flash:=0.0
 var sound:=AudioStreamPlayer.new()
 var pickups:Dictionary={}
 
@@ -96,6 +100,7 @@ func collect(id:StringName) -> void:
 
 func equip(id:StringName) -> void:
 	if id not in owned or state!="ready": return
+	end_block()
 	equipped=id
 	if held: held.queue_free()
 	held=null
@@ -104,7 +109,7 @@ func equip(id:StringName) -> void:
 		actor.pose.rig.add_child(held)
 
 func busy() -> bool:
-	return state!="ready" or dodge_time>0
+	return state!="ready" or block_id!=-1
 
 func can_finish() -> bool:
 	return actor.view.locked() and actor.view.target.get_meta("down",false) and actor.global_position.distance_to(actor.view.target.global_position)<1.24
@@ -132,14 +137,29 @@ func release() -> void:
 func cancel() -> void:
 	state="ready"
 	elapsed=0
-	dodge_time=0
+	end_block()
 	target=null
 
-func evade(axis:Vector2) -> void:
-	if busy() or recovery>0 or not actor.view.locked(): return
-	step=actor.view.movement(axis if axis.length()>.1 else Vector2.DOWN)
-	dodge_time=.21
-	recovery=.83
+func begin_block(id:int) -> void:
+	if busy() or equipped==&"fists" or not actor.view.locked() or actor.vitals.hp<=0: return
+	block_id=id
+	perfect_left=PERFECT_WINDOW if rearm<=0 else 0.0
+	rearm=.42
+
+func end_block() -> void:
+	block_id=-1
+	perfect_left=0.0
+
+func guard_damage(amount:int,source:Vector3) -> int:
+	if block_id==-1 or equipped==&"fists" or not actor.view.locked(): return amount
+	var diff:=source-actor.global_position
+	diff.y=0
+	if actor.model.global_basis.z.normalized().dot(diff.normalized())<.5: return amount
+	var perfect:=perfect_left>0
+	perfect_left=0
+	block_flash=.25 if perfect else 0.0
+	_play("wood" if equipped==&"plank" else "clang",-5 if perfect else -13)
+	return 0 if perfect else maxi(1,roundi(amount*GUARD_DAMAGE))
 
 func _play(id:String,level:float) -> void:
 	var bank:Node=actor.get_parent().get_node("Soundscape")
@@ -169,8 +189,11 @@ func _physics_process(delta:float) -> void:
 		cancel()
 		if held and held.visible: held.hide()
 		return
-	dodge_time=maxf(0,dodge_time-delta)
-	recovery=maxf(0,recovery-delta)
+	if block_id!=-1 and not actor.view.locked(): end_block()
+	perfect_left=maxf(0,perfect_left-delta)
+	rearm=maxf(0,rearm-delta)
+	block_flash=maxf(0,block_flash-delta)
+	block_pose=move_toward(block_pose,float(block_id!=-1),delta*10)
 	guard=move_toward(guard,float(actor.view.locked() or busy()),delta*6.0)
 	var before:=elapsed
 	elapsed+=delta
@@ -251,7 +274,7 @@ func animate(pose:SkeletonModifier3D) -> bool:
 		strike=smoothstep(.34,1.0,t)*fade
 		finish=smoothstep(.88,1.34,t)*fade
 	if equipped==&"fists": finish*=.34
-	if dodge_time>0: pose._add("Spine",Vector3(.23,.12,step.dot(actor.model.global_basis.x)*.25))
+	pose._add("Spine",Vector3(.12,-.1,0)*block_pose)
 	if stomp and state!="ready":
 		var lift:float=prep+.9*strike
 		if state=="swing": lift=sin(PI*clampf(elapsed/contact,0,1))
@@ -272,7 +295,8 @@ func animate(pose:SkeletonModifier3D) -> bool:
 	direction+=Vector3(-.5,.04,-1.15)*prep*swing+Vector3(-.18,-.84,.64)*strike+Vector3(.62,-.68,0)*finish
 	# Keep the plank on Evan's left during guard, clear of the target's face.
 	if equipped==&"plank": direction.x+=.36*guard*(1.0-maxf(prep,strike))
-	direction=direction.normalized()
+	grip=grip.lerp(Vector3(-.26,1.39,.36),block_pose)
+	direction=direction.normalized().lerp(Vector3(.94,.32,.09),block_pose).normalized()
 	if equipped==&"plank":
 		_plank_grip(pose,grip+Vector3(.075,.035,.042),direction)
 		return true
